@@ -6,9 +6,9 @@ class NotepadApp {
 		this.filePath = null;
 		this.isModified = false;
 		this.wordWrap = true;
-		this.zoomLevel = 100;
+		this.zoomLevel = 16;
 		this.fontFamily = 'Consolas';
-		this.fontSize = 13;
+		this.fontSize = 16;
 		this.fontStyle = 'normal';
 		this.history = [];
 		this.historyIndex = -1;
@@ -246,7 +246,7 @@ class NotepadApp {
 	// 文件操作
 	newFile() {
 		if (this.isModified) {
-			if (!confirm('您想保存对 "无标题" 的更改吗？')) {
+			if (!confirm('更改尚未保存，您想要放弃更改吗？')) {
 				return;
 			}
 		}
@@ -259,6 +259,7 @@ class NotepadApp {
 		this.updateTitle();
 		this.saveToHistory();
 		this.updateStatus();
+		this.loadSettings();
 	}
 
 	openFileDialog() {
@@ -281,6 +282,7 @@ class NotepadApp {
 			this.updateStatus();
 		};
 		reader.readAsText(file);
+		this.loadSettings();
 	}
 
 	saveFile() {
@@ -328,11 +330,6 @@ class NotepadApp {
 	}
 
 	exit() {
-		if (this.isModified) {
-			if (!confirm('您想保存对 "' + this.fileName + '" 的更改吗？')) {
-				return;
-			}
-		}
 		window.close();
 	}
 
@@ -630,35 +627,27 @@ class NotepadApp {
 
 	// 视图操作
 	zoomIn() {
-		if (this.zoomLevel < 500) {
-			this.zoomLevel += 25;
+		if (this.zoomLevel < 72) {
+			this.zoomLevel += 2;
 			this.applyZoom();
-			this.saveSettings();
 		}
 	}
 
 	zoomOut() {
-		if (this.zoomLevel > 25) {
-			this.zoomLevel -= 25;
+		if (this.zoomLevel > 8) {
+			this.zoomLevel -= 2;
 			this.applyZoom();
-			this.saveSettings();
 		}
 	}
 
 	zoomDefault() {
-		this.zoomLevel = 100;
+		this.zoomLevel = 16;
 		this.applyZoom();
-		this.saveSettings();
 	}
 
 	applyZoom() {
-		const zoomFactor = this.zoomLevel / 100; // 将百分比转换为缩放因子
-
-		// 直接缩放整个编辑器
-		this.textEditor.style.transform = `scale(${zoomFactor})`;
-		this.textEditor.style.transformOrigin = '0 0'; // 左上角为缩放原点
-		this.textEditor.style.width = `${100 / zoomFactor}%`; // 调整宽度以补偿缩放
-		this.textEditor.style.height = `${100 / zoomFactor}%`; // 调整高度以补偿缩放
+		// 修改字体大小实现放大效果
+		this.textEditor.style.fontSize = `${this.zoomLevel}px`;
 
 		// 同时保持文字换行设置
 		if (this.wordWrap) {
