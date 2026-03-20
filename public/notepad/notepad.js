@@ -5,7 +5,7 @@ class NotepadApp {
 		this.fileName = '无标题';
 		this.filePath = null;
 		this.isModified = false;
-		this.wordWrap = true;
+		this.wordWrap = false;
 		this.zoomLevel = 16;
 		this.fontFamily = 'Consolas';
 		this.fontSize = 16;
@@ -827,10 +827,19 @@ class NotepadApp {
 	}
 
 	// 计算并返回给定位置的列号
-	getCoumnNumber(pos) {
+	getColumnNumber(pos) {
 		const lines = this.textEditor.value.substring(0, pos).split('\n');
 		let columnNumber = lines[lines.length - 1].length;
 		return columnNumber + 1;
+	}
+
+	// 计算并返回每行的高度
+	getLineHeight() {
+		const lines = this.textEditor.value.split('\n').length;
+		if (this.hasVerticalScrollbar(this.textEditor)) {
+			return this.textEditor.scrollHeight / lines;
+		}
+		return this.textEditor.clientHeight / lines;
 	}
 
 	// 计算并返回给定行号和列号的光标位置
@@ -904,7 +913,7 @@ class NotepadApp {
 		for (let i = 0; i < times; i++) {
 			const lines = this.textEditor.value.split('\n');
 			const currentLineNumber = this.getLineNumber(this.textEditor.selectionStart);
-			const currentColumnNumber = this.getCoumnNumber(this.textEditor.selectionStart);
+			const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionStart);
 			const currentLine = lines[currentLineNumber - 1] + '\n';
 			cuttedLines += currentLine;
 			// 删除当前行
@@ -954,7 +963,7 @@ class NotepadApp {
 
 	moveCursorToUpLine(times, lineNumber, columnNumber) {
 		if (lineNumber === 1) {
-			return this.textEditor.value.length;
+			return 0;
 		}
 		// 计算目标行号和列号
 		let allLines = this.textEditor.value.split('\n');
@@ -962,7 +971,7 @@ class NotepadApp {
 		const targetColumnNumber = Math.min(allLines[targetLineNumber - 1].length + 1, columnNumber);
 		// 计算目标位置
 		if (targetLineNumber === 1) {
-			return targetColumnNumber - 1;
+			return 0;
 		} else {
 			let targetPos = this.getPositionFromLineColumn(targetLineNumber, targetColumnNumber);
 			return targetPos;
@@ -976,7 +985,7 @@ class NotepadApp {
 		const targetColumnNumber = Math.min(allLines[targetLineNumber - 1].length + 1, columnNumber);
 		// 计算目标位置
 		if (targetLineNumber === lineNumber) {
-			return 0;
+			return this.textEditor.value.length;
 		} else {
 			let targetPos = this.getPositionFromLineColumn(targetLineNumber, targetColumnNumber);
 			return targetPos;
@@ -1286,24 +1295,38 @@ class NotepadApp {
 			// k键上移或上方向键
 			if (e.key === 'k' || e.key === 'ArrowUp') {
 				const currentLineNumber = this.getLineNumber(this.textEditor.selectionStart);
-				const currentColumnNumber = this.getCoumnNumber(this.textEditor.selectionStart);
+				const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionStart);
 				const times = this.stepTimes ? parseInt(this.stepTimes) : 1;
 				const newPos = this.moveCursorToUpLine(times, currentLineNumber, currentColumnNumber);
 				this.textEditor.selectionStart = newPos;
 				this.textEditor.selectionEnd = newPos;
 				this.stepTimes = '';
+				let lineHeight = this.getLineHeight();
+				if (this.hasVerticalScrollbar(this.textEditor)) {
+					let scrollPos = lineHeight * (currentLineNumber - times) - lineHeight;
+					if (scrollPos < this.textEditor.scrollTop || scrollPos > this.textEditor.scrollTop + this.textEditor.clientHeight) {
+						this.textEditor.scrollTop = scrollPos;
+					}
+				}
 				return;
 			}
 
 			// j键下移或下方向键
 			if (e.key === 'j' || e.key === 'ArrowDown') {
 				const currentLineNumber = this.getLineNumber(this.textEditor.selectionStart);
-				const currentColumnNumber = this.getCoumnNumber(this.textEditor.selectionStart);
+				const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionStart);
 				const times = this.stepTimes ? parseInt(this.stepTimes) : 1;
 				const newPos = this.moveCursorToDownLine(times, currentLineNumber, currentColumnNumber);
 				this.textEditor.selectionStart = newPos;
 				this.textEditor.selectionEnd = newPos;
 				this.stepTimes = '';
+				let lineHeight = this.getLineHeight();
+				if (this.hasVerticalScrollbar(this.textEditor)) {
+					let scrollPos = lineHeight * (currentLineNumber + times) - this.textEditor.clientHeight;
+					if (scrollPos > this.textEditor.scrollTop || scrollPos < this.textEditor.scrollTop - this.textEditor.clientHeight) {
+						this.textEditor.scrollTop = scrollPos;
+					}
+				}
 				return;
 			}
 		}
@@ -1359,12 +1382,12 @@ class NotepadApp {
 				const times = this.stepTimes ? parseInt(this.stepTimes) : 1;
 				if (this.textEditor.selectionEnd > this.holdPos) {
 					const currentLineNumber = this.getLineNumber(this.textEditor.selectionEnd);
-					const currentColumnNumber = this.getCoumnNumber(this.textEditor.selectionEnd);
+					const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionEnd);
 					const newPos = this.moveCursorToUpLine(times, currentLineNumber, currentColumnNumber);
 					this.textEditor.selectionEnd = newPos < this.holdPos ? this.holdPos : newPos;
 				} else {
 					const currentLineNumber = this.getLineNumber(this.textEditor.selectionStart);
-					const currentColumnNumber = this.getCoumnNumber(this.textEditor.selectionStart);
+					const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionStart);
 					const newPos = this.moveCursorToUpLine(times, currentLineNumber, currentColumnNumber);
 					this.textEditor.selectionStart = newPos;
 				}
@@ -1377,12 +1400,12 @@ class NotepadApp {
 				const times = this.stepTimes ? parseInt(this.stepTimes) : 1;
 				if (this.textEditor.selectionStart < this.holdPos) {
 					const currentLineNumber = this.getLineNumber(this.textEditor.selectionStart);
-					const currentColumnNumber = this.getCoumnNumber(this.textEditor.selectionStart);
+					const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionStart);
 					const newPos = this.moveCursorToDownLine(times, currentLineNumber, currentColumnNumber);
 					this.textEditor.selectionStart = newPos > this.holdPos ? this.holdPos : newPos;
 				} else {
 					const currentLineNumber = this.getLineNumber(this.textEditor.selectionEnd);
-					const currentColumnNumber = this.getCoumnNumber(this.textEditor.selectionEnd);
+					const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionEnd);
 					const newPos = this.moveCursorToDownLine(times, currentLineNumber, currentColumnNumber);
 					this.textEditor.selectionEnd = newPos;
 				}
@@ -1560,11 +1583,7 @@ class NotepadApp {
 			this.textEditor.selectionStart = cursorPos;
 			this.textEditor.selectionEnd = cursorPos + 1;
 		}
-		// 插入模式下，取消选中
-		// if (this.vimMode === 'insert') {
-		// 	this.textEditor.selectionStart = cursorPos;
-		// 	this.textEditor.selectionEnd = cursorPos;
-		// }
+
 		// 可视模式下，保持选中状态不变
 		if (this.vimMode === 'visual') {
 			this.textEditor.selectionStart = cursorPos;
