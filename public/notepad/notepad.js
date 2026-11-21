@@ -5,10 +5,14 @@ class NotepadApp {
 		this.fileName = '无标题';
 		this.filePath = null;
 		this.isModified = false;
+		this.savedContent = this.textEditor.value;
+		this.lineOffsets = [0];
+		this.lineOffsetsDirty = true;
 		this.wordWrap = false;
-		this.zoomLevel = 16;
+		this.statusBarVisible = true;
+		this.zoomLevel = 100; // 百分比
 		this.fontFamily = 'Consolas';
-		this.fontSize = 16;
+		this.fontSize = 32; // 基准字号(px)，缩放基于它计算
 		this.fontStyle = 'normal';
 		this.history = [];
 		this.historyIndex = -1;
@@ -28,6 +32,7 @@ class NotepadApp {
 		this.updateStatus();
 		this.saveToHistory();
 		this.loadSettings();
+		this.updateTitle();
 	}
 
 	initializeElements() {
@@ -48,6 +53,11 @@ class NotepadApp {
 		this.overlay.className = 'overlay';
 		document.body.appendChild(this.overlay);
 
+		// 打印区域（textarea 直接打印只会输出可视部分）
+		this.printArea = document.createElement('div');
+		this.printArea.className = 'print-area';
+		document.body.appendChild(this.printArea);
+
 		// 文件输入
 		this.fileInput = document.getElementById('file-input');
 
@@ -57,7 +67,7 @@ class NotepadApp {
 			charCount: document.getElementById('char-count'),
 			zoomLevel: document.getElementById('zoom-level'),
 			showCmdStatus: document.getElementById('show-cmd-status'),
-			vimModeStatus: document.getElementById('vim-mod-status'),
+			vimModeStatus: document.getElementById('vim-mode-status'),
 			wordWrapStatus: document.getElementById('word-wrap-status'),
 		};
 	}
@@ -66,10 +76,22 @@ class NotepadApp {
 		// 菜单事件
 		this.menuItems.forEach((item) => {
 			item.addEventListener('click', (e) => this.toggleMenu(e));
+			item.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					this.toggleMenu(e);
+				}
+			});
 		});
 
 		this.menuOptions.forEach((option) => {
 			option.addEventListener('click', (e) => this.handleMenuAction(e));
+			option.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					option.click();
+				}
+			});
 			// 添加快捷键提示
 			this.addShortcutHints(option);
 		});
@@ -129,6 +151,12 @@ class NotepadApp {
 
 		// 窗口大小改变事件
 		window.addEventListener('resize', () => this.updateStatus());
+
+		// 打印结束后清理打印区域
+		window.addEventListener('afterprint', () => {
+			document.body.classList.remove('printing');
+			this.printArea.textContent = '';
+		});
 
 		// 防止页面刷新时丢失数据
 		window.addEventListener('beforeunload', (e) => this.handleBeforeUnload(e));
@@ -243,15 +271,25 @@ class NotepadApp {
 		}
 	}
 
+	// 未保存更改时确认是否丢弃
+	confirmDiscard() {
+		return !this.isModified || confirm('更改尚未保存，您想要放弃更改吗？');
+	}
+
+	// 标记文档已修改，并记录历史、刷新界面
+	markModified() {
+		this.isModified = this.textEditor.value !== this.savedContent;
+		this.saveToHistory();
+		this.updateTitle();
+		this.updateStatus();
+	}
+
 	// 文件操作
 	newFile() {
-		if (this.isModified) {
-			if (!confirm('更改尚未保存，您想要放弃更改吗？')) {
-				return;
-			}
-		}
+		if (!this.confirmDiscard()) return;
 
 		this.textEditor.value = '';
+		this.savedContent = '';
 		this.fileName = '无标题';
 		this.filePath = null;
 		this.isModified = false;
@@ -269,10 +307,15 @@ class NotepadApp {
 	openFile(e) {
 		const file = e.target.files[0];
 		if (!file) return;
+		if (!this.confirmDiscard()) {
+			e.target.value = ''; // 允许再次选择同一个文件
+			return;
+		}
 
 		const reader = new FileReader();
-		reader.onload = (e) => {
-			this.textEditor.value = e.target.result;
+		reader.onload = (event) => {
+			this.textEditor.value = event.target.result;
+			this.savedContent = this.textEditor.value;
 			this.fileName = file.name;
 			this.filePath = file.name;
 			this.isModified = false;
@@ -281,7 +324,12 @@ class NotepadApp {
 			this.saveToHistory();
 			this.updateStatus();
 		};
+		reader.onerror = () => {
+			alert('文件读取失败：' + file.name);
+			e.target.value = '';
+		};
 		reader.readAsText(file);
+		e.target.value = '';
 		this.loadSettings();
 	}
 
@@ -292,18 +340,21 @@ class NotepadApp {
 		}
 
 		this.downloadFile(this.fileName, this.textEditor.value);
+		this.savedContent = this.textEditor.value;
 		this.isModified = false;
 		this.updateTitle();
 		this.saveSettings();
 	}
 
 	saveAsFile() {
-		const fileName = prompt('保存文件为:', this.fileName);
+		let fileName = prompt('保存文件为:', this.fileName);
 		if (!fileName) return;
 
+		if (!/\.(txt|text)$/i.test(fileName)) fileName += '.txt';
 		this.downloadFile(fileName, this.textEditor.value);
 		this.fileName = fileName;
 		this.filePath = fileName;
+		this.savedContent = this.textEditor.value;
 		this.isModified = false;
 		this.updateTitle();
 		this.saveSettings();
@@ -318,7 +369,7 @@ class NotepadApp {
 		document.body.appendChild(a);
 		a.click();
 		document.body.removeChild(a);
-		URL.revokeObjectURL(url);
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
 
 	pageSetup() {
@@ -326,11 +377,20 @@ class NotepadApp {
 	}
 
 	printFile() {
+		this.printArea.textContent = this.textEditor.value;
+		document.body.classList.add('printing');
 		window.print();
 	}
 
 	exit() {
+		if (!this.confirmDiscard()) return;
+
 		window.close();
+		setTimeout(() => {
+			if (!window.closed) {
+				alert('浏览器不允许页面自行关闭，请手动关闭当前标签页。');
+			}
+		}, 200);
 	}
 
 	// 编辑操作
@@ -341,8 +401,12 @@ class NotepadApp {
 			const cursorPosition = this.textEditor.selectionStart;
 			this.textEditor.value = this.history[this.historyIndex];
 			// 恢复光标位置
-			this.textEditor.selectionStart = cursorPosition;
-			this.textEditor.selectionEnd = cursorPosition;
+			this.textEditor.selectionStart = Math.min(cursorPosition, this.textEditor.value.length);
+			this.textEditor.selectionEnd = this.textEditor.selectionStart;
+			this.lineOffsetsDirty = true;
+			this.isModified = this.textEditor.value !== this.savedContent;
+			this.updateTitle();
+			this.updateStatus();
 		}
 	}
 
@@ -353,8 +417,12 @@ class NotepadApp {
 			const cursorPosition = this.textEditor.selectionStart;
 			this.textEditor.value = this.history[this.historyIndex];
 			// 恢复光标位置
-			this.textEditor.selectionStart = cursorPosition;
-			this.textEditor.selectionEnd = cursorPosition;
+			this.textEditor.selectionStart = Math.min(cursorPosition, this.textEditor.value.length);
+			this.textEditor.selectionEnd = this.textEditor.selectionStart;
+			this.lineOffsetsDirty = true;
+			this.isModified = this.textEditor.value !== this.savedContent;
+			this.updateTitle();
+			this.updateStatus();
 		}
 	}
 
@@ -373,16 +441,18 @@ class NotepadApp {
 			this.textEditor.selectionStart = start;
 			this.textEditor.selectionEnd = start;
 
-			this.saveToHistory();
+			this.markModified();
 		}
 	}
 
 	// 将数据同步到系统剪贴板
-	syncToClipboard(dateBase) {
-		this.copyText = dateBase;
-		navigator.clipboard.writeText(dateBase).catch((err) => {
-			console.error('同步文本到系统剪贴板失败: ', err);
-		});
+	syncToClipboard(text) {
+		this.copyText = text;
+		if (navigator.clipboard?.writeText) {
+			navigator.clipboard.writeText(text).catch((err) => {
+				console.error('同步文本到系统剪贴板失败: ', err);
+			});
+		}
 	}
 
 	copy() {
@@ -396,31 +466,44 @@ class NotepadApp {
 	}
 
 	// 将数据从系统剪贴板读取到应用内剪贴板
-	syncFromClipboard() {
-		navigator.clipboard
-			.readText()
-			.then((text) => {
-				if (text) {
-					this.copyText = text;
-				}
-			})
-			.catch((err) => {
-				console.error('读取系统剪贴板文本失败: ', err);
-			});
+	async syncFromClipboard() {
+		try {
+			if (navigator.clipboard?.readText) {
+				const text = await navigator.clipboard.readText();
+				if (text) this.copyText = text;
+			}
+		} catch (err) {
+			console.error('读取系统剪贴板文本失败: ', err);
+		}
+		return this.copyText;
 	}
 
-	paste() {
-		if (this.copyText) {
-			const start = this.textEditor.selectionStart;
-			const end = this.textEditor.selectionEnd;
-			const value = this.textEditor.value;
+	async paste() {
+		if (!this.copyText) await this.syncFromClipboard();
+		if (!this.copyText) return;
 
-			// 在光标位置插入文本
-			this.textEditor.value = value.substring(0, start) + this.copyText + value.substring(end);
-			this.textEditor.selectionStart = start + this.copyText.length;
-			this.textEditor.selectionEnd = start + this.copyText.length;
+		const start = this.textEditor.selectionStart;
+		const end = this.textEditor.selectionEnd;
+		const value = this.textEditor.value;
 
-			this.saveToHistory();
+		// 在光标位置插入文本
+		this.textEditor.value = value.substring(0, start) + this.copyText + value.substring(end);
+		this.textEditor.selectionStart = start + this.copyText.length;
+		this.textEditor.selectionEnd = start + this.copyText.length;
+
+		this.markModified();
+	}
+
+	// 普通模式 p：按剪贴板内容决定是否整行粘贴
+	async pasteLines() {
+		if (!this.copyText) await this.syncFromClipboard();
+		if (!this.copyText) return;
+
+		if (this.copyText.endsWith('\n')) {
+			this.insertLineText();
+		} else {
+			this.textEditor.selectionEnd = this.textEditor.selectionStart;
+			this.paste();
 		}
 	}
 
@@ -445,8 +528,7 @@ class NotepadApp {
 		this.textEditor.selectionStart = start + textToInsert.length;
 		this.textEditor.selectionEnd = start + textToInsert.length;
 
-		this.saveToHistory();
-		this.updateStatus();
+		this.markModified();
 	}
 
 	// 查找和替换
@@ -509,17 +591,18 @@ class NotepadApp {
 			return;
 		}
 
+		const matchCase = document.getElementById('replace-match-case').checked || false;
 		const start = this.textEditor.selectionStart;
 		const end = this.textEditor.selectionEnd;
 		const selectedText = this.textEditor.value.substring(start, end);
+		const matched = matchCase ? selectedText === findText : selectedText.toLowerCase() === findText.toLowerCase();
 
-		if (selectedText.toLowerCase() === findText.toLowerCase()) {
+		if (matched) {
 			const value = this.textEditor.value;
 			this.textEditor.value = value.substring(0, start) + replaceText + value.substring(end);
 			this.textEditor.selectionStart = start;
 			this.textEditor.selectionEnd = start + replaceText.length;
-			this.saveToHistory();
-			this.updateStatus();
+			this.markModified();
 		} else {
 			alert('！请先点击---查找下一个');
 		}
@@ -542,13 +625,13 @@ class NotepadApp {
 			newText = text.split(findText).join(replaceText);
 		} else {
 			const regex = new RegExp(findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-			newText = text.replace(regex, replaceText);
+			// 用函数替换，避免替换文本中的 $&、$1 被当成反向引用
+			newText = text.replace(regex, () => replaceText);
 		}
 
 		if (newText !== text) {
 			this.textEditor.value = newText;
-			this.saveToHistory();
-			this.updateStatus();
+			this.markModified();
 		}
 	}
 
@@ -567,17 +650,12 @@ class NotepadApp {
 			return;
 		}
 
-		const lines = this.textEditor.value.split('\n');
-		if (lineNumber > lines.length) {
+		if (lineNumber > this.getLineNumber(this.textEditor.value.length)) {
 			alert('行号超出范围');
 			return;
 		}
 
-		let position = 0;
-		for (let i = 0; i < lineNumber - 1; i++) {
-			position += lines[i].length + 1; // +1 for newline
-		}
-
+		const position = this.getLineStartPos(lineNumber);
 		this.textEditor.selectionStart = position;
 		this.textEditor.selectionEnd = position;
 		this.textEditor.focus();
@@ -589,7 +667,7 @@ class NotepadApp {
 	toggleWordWrap() {
 		this.wordWrap = !this.wordWrap;
 		this.textEditor.classList.toggle('word-wrap', this.wordWrap);
-		this.statusBar.wordWrapStatus.textContent = this.wordWrap ? '自动换行' : '';
+		this.statusBar.wordWrapStatus.textContent = this.wordWrap ? '自动换行' : '不自动换行';
 		this.saveSettings();
 		this.updateStatus();
 	}
@@ -619,7 +697,7 @@ class NotepadApp {
 		this.textEditor.style.fontFamily = this.fontFamily;
 		this.textEditor.style.fontStyle = this.fontStyle.includes('italic') ? 'italic' : 'normal';
 		this.textEditor.style.fontWeight = this.fontStyle.includes('bold') ? 'bold' : 'normal';
-		this.textEditor.style.fontSize = this.fontSize + 'px';
+		this.applyZoom();
 
 		this.saveSettings();
 		this.closeDialog('font');
@@ -627,41 +705,36 @@ class NotepadApp {
 
 	// 视图操作
 	zoomIn() {
-		if (this.zoomLevel < 72) {
-			this.zoomLevel += 2;
-			this.applyZoom();
-		}
+		this.zoomLevel = Math.min(400, this.zoomLevel + 10);
+		this.applyZoom();
+		this.saveSettings();
 	}
 
 	zoomOut() {
-		if (this.zoomLevel > 8) {
-			this.zoomLevel -= 2;
-			this.applyZoom();
-		}
+		this.zoomLevel = Math.max(50, this.zoomLevel - 10);
+		this.applyZoom();
+		this.saveSettings();
 	}
 
 	zoomDefault() {
-		this.zoomLevel = 16;
+		this.zoomLevel = 100;
 		this.applyZoom();
+		this.saveSettings();
 	}
 
 	applyZoom() {
-		// 修改字体大小实现放大效果
-		this.textEditor.style.fontSize = `${this.zoomLevel}px`;
-
-		// 同时保持文字换行设置
-		if (this.wordWrap) {
-			this.textEditor.classList.add('word-wrap');
-		} else {
-			this.textEditor.classList.remove('word-wrap');
-		}
-
+		// 缩放是相对字体对话框设置的基准字号
+		const fontSize = Math.max(1, Math.round((this.fontSize * this.zoomLevel) / 100));
+		this.textEditor.style.fontSize = `${fontSize}px`;
 		this.statusBar.zoomLevel.textContent = this.zoomLevel + '%';
 	}
 
 	toggleStatusBar() {
 		const statusBar = document.getElementById('status-bar');
-		statusBar.style.display = statusBar.style.display === 'none' ? 'flex' : 'none';
+		this.statusBarVisible = statusBar.style.display !== 'none';
+		this.statusBarVisible = !this.statusBarVisible;
+		statusBar.style.display = this.statusBarVisible ? 'flex' : 'none';
+		this.saveSettings();
 	}
 
 	// 帮助操作
@@ -707,7 +780,8 @@ class NotepadApp {
 		e.preventDefault();
 		e.stopPropagation();
 
-		if (e.dataTransfer.types.includes('Files')) {
+		const types = e.dataTransfer.types;
+		if (Array.from(types || []).includes('Files')) {
 			document.body.classList.add('drag-over');
 		}
 	}
@@ -719,24 +793,27 @@ class NotepadApp {
 		document.body.classList.remove('drag-over');
 
 		const files = e.dataTransfer.files;
-		if (files.length > 0) {
-			const file = files[0];
-			if (file.type.startsWith('text/') || file.name.endsWith('.txt')) {
-				const reader = new FileReader();
-				reader.onload = (e) => {
-					this.textEditor.value = e.target.result;
-					this.fileName = file.name;
-					this.filePath = file.name;
-					this.isModified = false;
-					this.historyIndex = -1;
-					this.updateTitle();
-					this.saveToHistory();
-					this.updateStatus();
-				};
-				reader.readAsText(file);
-			} else {
-				alert('只能打开文本文件');
-			}
+		if (files.length === 0) return;
+		if (!this.confirmDiscard()) return;
+
+		const file = files[0];
+		if (file.type.startsWith('text/') || /\.(txt|text)$/i.test(file.name)) {
+			const reader = new FileReader();
+			reader.onload = (event) => {
+				this.textEditor.value = event.target.result;
+				this.savedContent = this.textEditor.value;
+				this.fileName = file.name;
+				this.filePath = file.name;
+				this.isModified = false;
+				this.historyIndex = -1;
+				this.updateTitle();
+				this.saveToHistory();
+				this.updateStatus();
+			};
+			reader.onerror = () => alert('文件读取失败：' + file.name);
+			reader.readAsText(file);
+		} else {
+			alert('只能打开文本文件');
 		}
 	}
 
@@ -757,6 +834,7 @@ class NotepadApp {
 
 	// 历史记录操作
 	saveToHistory() {
+		this.lineOffsetsDirty = true;
 		const content = this.textEditor.value;
 
 		// 如果当前不是最新状态，删除后面的历史记录
@@ -777,9 +855,7 @@ class NotepadApp {
 
 	// 文本变化处理
 	handleTextChange() {
-		this.isModified = true;
-		this.saveToHistory();
-		this.updateStatus();
+		this.markModified();
 	}
 
 	// 添加快捷键提示
@@ -820,63 +896,75 @@ class NotepadApp {
 		}
 	}
 
+	// 按需重建各行首偏移量，避免滚动时反复 split 整个文本
+	ensureLineOffsets() {
+		if (!this.lineOffsetsDirty) return;
+		const value = this.textEditor.value;
+		const offsets = [0];
+		for (let i = 0; i < value.length; i++) {
+			if (value.charCodeAt(i) === 10) offsets.push(i + 1);
+		}
+		this.lineOffsets = offsets;
+		this.lineOffsetsDirty = false;
+	}
+
+	// 二分查找位置所在的行索引（从 0 开始）
+	findLineIndex(pos) {
+		const offsets = this.lineOffsets;
+		let low = 0;
+		let high = offsets.length - 1;
+		while (low < high) {
+			const mid = Math.floor((low + high + 1) / 2);
+			if (offsets[mid] <= pos) low = mid;
+			else high = mid - 1;
+		}
+		return low;
+	}
+
 	// 计算并返回给定位置的行号
 	getLineNumber(pos) {
-		const lines = this.textEditor.value.substring(0, pos).split('\n');
-		return lines.length;
+		this.ensureLineOffsets();
+		return this.findLineIndex(Math.max(0, Math.min(pos, this.textEditor.value.length))) + 1;
 	}
 
 	// 计算并返回给定位置的列号
 	getColumnNumber(pos) {
-		const lines = this.textEditor.value.substring(0, pos).split('\n');
-		let columnNumber = lines[lines.length - 1].length;
-		return columnNumber + 1;
+		this.ensureLineOffsets();
+		const clampedPos = Math.max(0, Math.min(pos, this.textEditor.value.length));
+		const lineIndex = this.findLineIndex(clampedPos);
+		const lineStart = this.lineOffsets[lineIndex];
+		let column = clampedPos - lineStart;
+		// CRLF 文件中 \r 不属于可见列
+		if (column > 0 && this.textEditor.value.charAt(lineStart + column - 1) === '\r') column--;
+		return column + 1;
 	}
 
 	// 计算并返回每行的高度
 	getLineHeight() {
-		const lines = this.textEditor.value.split('\n').length;
-		if (this.hasVerticalScrollbar(this.textEditor)) {
-			return this.textEditor.scrollHeight / lines;
-		}
-		return this.textEditor.clientHeight / lines;
+		return parseFloat(getComputedStyle(this.textEditor).lineHeight) || 19;
 	}
 
 	// 计算并返回给定行号和列号的光标位置
 	getPositionFromLineColumn(lineNumber, columnNumber) {
-		const lines = this.textEditor.value.split('\n');
-		let targetPos = 0;
-		for (let i = 0; i < lineNumber - 1; i++) {
-			targetPos += lines[i].length + 1;
-		}
-		targetPos += columnNumber - 1;
-		return targetPos;
+		this.ensureLineOffsets();
+		if (lineNumber < 1 || lineNumber > this.lineOffsets.length) return this.textEditor.value.length;
+		const lineStart = this.lineOffsets[lineNumber - 1];
+		return Math.min(lineStart + columnNumber - 1, this.getLineEndPos(lineNumber));
 	}
 
 	// 计算并返回给定行号的行首位置
 	getLineStartPos(lineNumber) {
-		const lines = this.textEditor.value.split('\n');
-		if (lineNumber < 1 || lineNumber > lines.length) {
-			return -1;
-		}
-		let targetPos = 0;
-		for (let i = 0; i < lineNumber - 1; i++) {
-			targetPos += lines[i].length + 1;
-		}
-		return targetPos;
+		this.ensureLineOffsets();
+		if (lineNumber < 1 || lineNumber > this.lineOffsets.length) return -1;
+		return this.lineOffsets[lineNumber - 1];
 	}
 
-	// 计算并返回给定行号的行尾位置
+	// 计算并返回给定行号的行尾位置（换行符之前）
 	getLineEndPos(lineNumber) {
-		const lines = this.textEditor.value.split('\n');
-		if (lineNumber < 1 || lineNumber > lines.length) {
-			return -1;
-		}
-		let targetPos = 0;
-		for (let i = 0; i < lineNumber - 1; i++) {
-			targetPos += lines[i].length + 1;
-		}
-		return targetPos + lines[lineNumber - 1].length;
+		this.ensureLineOffsets();
+		if (lineNumber < 1 || lineNumber > this.lineOffsets.length) return -1;
+		const nextLineStart = this.lineOffsets[lineNumber];
+		return nextLineStart === undefined ? this.textEditor.value.length : nextLineStart - 1;
 	}
 
 	// 跳到开头
@@ -899,23 +987,23 @@ class NotepadApp {
 	copyLines(times) {
 		const lines = this.textEditor.value.split('\n');
 		const currentLineNumber = this.getLineNumber(this.textEditor.selectionStart);
-		let copyedLines = '';
+		let copiedLines = '';
 		for (let i = 0; i < times; i++) {
 			const currentLine = lines[currentLineNumber - 1 + i] + '\n';
-			copyedLines += currentLine;
+			copiedLines += currentLine;
 		}
-		this.syncToClipboard(copyedLines);
+		this.syncToClipboard(copiedLines);
 	}
 
 	// 剪切行
 	cutLines(times) {
-		let cuttedLines = '';
+		let cutLinesText = '';
 		for (let i = 0; i < times; i++) {
 			const lines = this.textEditor.value.split('\n');
 			const currentLineNumber = this.getLineNumber(this.textEditor.selectionStart);
 			const currentColumnNumber = this.getColumnNumber(this.textEditor.selectionStart);
 			const currentLine = lines[currentLineNumber - 1] + '\n';
-			cuttedLines += currentLine;
+			cutLinesText += currentLine;
 			// 删除当前行
 			lines.splice(currentLineNumber - 1, 1);
 			this.textEditor.value = lines.join('\n');
@@ -925,8 +1013,8 @@ class NotepadApp {
 			this.textEditor.selectionEnd = newPosition;
 		}
 		// 把当前行内容存到剪贴板
-		this.syncToClipboard(cuttedLines);
-		this.saveToHistory();
+		this.syncToClipboard(cutLinesText);
+		this.markModified();
 	}
 
 	// 插入空行
@@ -948,7 +1036,7 @@ class NotepadApp {
 			// 把光标移动到对应的位置
 			this.textEditor.selectionStart = insertPos;
 			this.textEditor.selectionEnd = insertPos;
-			this.saveToHistory();
+			this.markModified();
 		}
 	}
 
@@ -992,8 +1080,84 @@ class NotepadApp {
 		}
 	}
 
+	// 处理跨模式通用快捷键，返回 true 表示已处理
+	handleCommonShortcuts(e) {
+		if (e.key === 'F3') {
+			e.preventDefault();
+			this.findNext();
+			return true;
+		}
+
+		if (e.key === 'F7') {
+			e.preventDefault();
+			this.insertTimeDate();
+			return true;
+		}
+
+		if (e.altKey && e.key === 'F4') {
+			e.preventDefault();
+			this.exit();
+			return true;
+		}
+
+		if (!e.ctrlKey && !e.metaKey) return false;
+
+		const key = e.key.toLowerCase();
+		if (e.shiftKey && key === 's') {
+			e.preventDefault();
+			this.saveAsFile();
+			return true;
+		}
+
+		// 插入模式下让浏览器原生处理剪贴板，避免权限受限时反而失效
+		const clipboardByApp = this.vimMode !== 'insert';
+		const actions = {
+			n: () => this.newFile(),
+			o: () => this.openFileDialog(),
+			s: () => this.saveFile(),
+			f: () => this.showFindDialog(),
+			h: () => this.showReplaceDialog(),
+			p: () => this.printFile(),
+			g: () => this.showGotoDialog(),
+			a: () => this.selectAll(),
+			z: () => this.undo(),
+			y: () => this.redo(),
+			r: () => this.redo(),
+			x: () => this.cut(),
+			c: () => this.copy(),
+			v: () => this.paste(),
+		};
+
+		if (e.key === '+' || e.key === '=') {
+			e.preventDefault();
+			this.zoomIn();
+			return true;
+		}
+		if (e.key === '-') {
+			e.preventDefault();
+			this.zoomOut();
+			return true;
+		}
+		if (e.key === '0') {
+			e.preventDefault();
+			this.zoomDefault();
+			return true;
+		}
+
+		if (actions[key] && (clipboardByApp || !['x', 'c', 'v'].includes(key))) {
+			e.preventDefault();
+			this.stepTimes = '';
+			this.lastKey = '';
+			actions[key]();
+			return true;
+		}
+		return false;
+	}
+
 	// 键盘事件处理
 	handleKeyDown(e) {
+		if (this.handleCommonShortcuts(e)) return;
+
 		// 当vim模式为普通时
 		if (this.vimMode === 'normal') {
 			// 阻止默认行为
@@ -1065,6 +1229,7 @@ class NotepadApp {
 				this.statusBar.vimModeStatus.textContent = '插入模式';
 				this.textEditor.classList.remove('normal-color-cursor');
 				this.textEditor.selectionEnd = this.textEditor.selectionStart;
+				this.stepTimes = '';
 				return;
 			}
 
@@ -1073,17 +1238,20 @@ class NotepadApp {
 				this.vimMode = 'visual';
 				this.statusBar.vimModeStatus.textContent = '可视模式';
 				this.holdPos = this.textEditor.selectionStart;
+				this.stepTimes = '';
 				return;
 			}
 
 			// f键查找下一个字符
 			if (e.key === 'f') {
 				this.lastKey = 'f';
+				this.stepTimes = '';
 				return;
 			}
 
 			if (e.key === 'n') {
 				this.findNext();
+				this.stepTimes = '';
 				return;
 			}
 
@@ -1100,6 +1268,7 @@ class NotepadApp {
 					// 如果没有下一个单词，跳到文件结尾
 					this.goToEnd();
 				}
+				this.stepTimes = '';
 				return;
 			}
 
@@ -1116,6 +1285,7 @@ class NotepadApp {
 					// 如果没有上一个单词，跳到文件开头
 					this.goToStart();
 				}
+				this.stepTimes = '';
 				return;
 			}
 
@@ -1169,6 +1339,7 @@ class NotepadApp {
 				if (this.hasVerticalScrollbar(this.textEditor)) {
 					this.textEditor.scrollTop = this.textEditor.scrollHeight - this.textEditor.clientHeight;
 				}
+				this.stepTimes = '';
 				return;
 			}
 
@@ -1233,43 +1404,32 @@ class NotepadApp {
 			// x键删除光标后的字符
 			if (e.key === 'x') {
 				if (this.stepTimes) {
-					this.textEditor.selectionEnd = this.textEditor.selectionStart + parseInt(this.stepTimes);
+					this.textEditor.selectionEnd = Math.min(this.textEditor.selectionStart + parseInt(this.stepTimes), this.textEditor.value.length);
 				}
 				this.cut();
+				this.stepTimes = '';
 				return;
 			}
 
 			// o键插入空行
 			if (e.key === 'o') {
 				this.insertEmptyLine();
+				this.stepTimes = '';
 				return;
 			}
 
 			// p键粘贴
 			if (e.key === 'p') {
-				if (this.copyText === '') {
-					// 如果应用内剪贴板为空，尝试从系统剪贴板读取
-					this.syncFromClipboard();
-				}
-
-				// 当copyText中的内容以换行符结尾时，插入新行
-				if (this.copyText.endsWith('\n')) {
-					this.insertLineText();
-					return;
-				}
-				// 否则在光标位置粘贴
-				this.textEditor.selectionEnd = this.textEditor.selectionStart;
-				this.paste();
+				this.pasteLines();
+				this.stepTimes = '';
 				return;
 			}
 
 			// u键撤销最近一次操作
 			if (e.key === 'u') {
 				this.undo();
-			}
-			// Ctrl+r重做最近一次撤销的操作
-			if (e.ctrlKey && e.key === 'r') {
-				this.redo();
+				this.stepTimes = '';
+				return;
 			}
 
 			// h键左移或左方向键
@@ -1431,9 +1591,10 @@ class NotepadApp {
 
 			// p键粘贴替换掉选中文本并切换回普通模式
 			if (e.key === 'p') {
-				this.paste();
+				this.pasteLines();
 				this.vimMode = 'normal';
 				this.statusBar.vimModeStatus.textContent = '普通模式';
+				this.stepTimes = '';
 				return;
 			}
 		}
@@ -1449,111 +1610,39 @@ class NotepadApp {
 				return;
 			}
 
-			// Ctrl+N: 新建
-			if (e.ctrlKey && e.key === 'n') {
-				e.preventDefault();
-				this.newFile();
-				return;
-			}
-
-			// Ctrl+O: 打开
-			if (e.ctrlKey && e.key === 'o') {
-				e.preventDefault();
-				this.openFileDialog();
-				return;
-			}
-
-			// Ctrl+S: 保存
-			if (e.ctrlKey && e.key === 's') {
-				e.preventDefault();
-				this.saveFile();
-				return;
-			}
-
-			// Ctrl+Shift+S: 另存为
-			if (e.ctrlKey && e.shiftKey && e.key === 'S') {
-				e.preventDefault();
-				this.saveAsFile();
-				return;
-			}
-
-			// Ctrl+G: 转到
-			if (e.ctrlKey && e.key === 'g') {
-				e.preventDefault();
-				this.showGotoDialog();
-				return;
-			}
-
-			// Ctrl+A: 全选
-			if (e.ctrlKey && e.key === 'a') {
-				e.preventDefault();
-				this.selectAll();
-				return;
-			}
-
-			// F7: 时间/日期
-			if (e.key === 'F7') {
-				e.preventDefault();
-				this.insertTimeDate();
-				return;
-			}
-
-			// Ctrl++: 放大
-			if (e.ctrlKey && (e.key === '+' || e.key === '=')) {
-				e.preventDefault();
-				this.zoomIn();
-				return;
-			}
-
-			// Ctrl+-: 缩小
-			if (e.ctrlKey && e.key === '-') {
-				e.preventDefault();
-				this.zoomOut();
-				return;
-			}
-
-			// Ctrl+0: 恢复默认大小
-			if (e.ctrlKey && e.key === '0') {
-				e.preventDefault();
-				this.zoomDefault();
-				return;
-			}
-
-			// Alt+F4: 退出
-			if (e.altKey && e.key === 'F4') {
-				e.preventDefault();
-				this.exit();
-				return;
-			}
-
 			// Tab键处理
 			if (e.key === 'Tab') {
 				e.preventDefault();
 				const start = this.textEditor.selectionStart;
 				const end = this.textEditor.selectionEnd;
 				const value = this.textEditor.value;
+				let changed = false;
 
 				if (e.shiftKey) {
 					// Shift+Tab: 减少缩进
 					const linesBefore = value.substring(0, start).split('\n');
-					const currentLineIndex = linesBefore.length - 1;
-					const currentLine = linesBefore[currentLineIndex];
+					const currentLine = linesBefore[linesBefore.length - 1];
 
 					if (currentLine.startsWith('\t')) {
 						this.textEditor.value = value.substring(0, start - 1) + value.substring(start);
 						this.textEditor.selectionStart = start - 1;
 						this.textEditor.selectionEnd = end - 1;
+						changed = true;
 					} else if (currentLine.startsWith('    ')) {
 						this.textEditor.value = value.substring(0, start - 4) + value.substring(start);
 						this.textEditor.selectionStart = start - 4;
 						this.textEditor.selectionEnd = end - 4;
+						changed = true;
 					}
 				} else {
 					// Tab: 增加缩进
 					this.textEditor.value = value.substring(0, start) + '\t' + value.substring(end);
 					this.textEditor.selectionStart = start + 1;
 					this.textEditor.selectionEnd = end + 1;
+					changed = true;
 				}
+
+				if (changed) this.markModified();
 			}
 		}
 	}
@@ -1565,9 +1654,8 @@ class NotepadApp {
 		const cursorEnd = this.textEditor.selectionEnd;
 
 		// 计算行号和列号
-		const lines = text.substring(0, cursorPos).split('\n');
-		const lineNumber = lines.length;
-		const columnNumber = lines[lines.length - 1].length + 1;
+		const lineNumber = this.getLineNumber(cursorPos);
+		const columnNumber = this.getColumnNumber(cursorPos);
 
 		// 更新状态栏
 		this.statusBar.lineColumn.textContent = `第 ${lineNumber} 行，第 ${columnNumber} 列`;
@@ -1576,7 +1664,6 @@ class NotepadApp {
 
 		// 更新菜单状态
 		this.updateMenuState();
-		this.textEditor.focus();
 
 		// 普通模式下，选中一个字符作为光标显示
 		if (this.vimMode === 'normal') {
@@ -1639,7 +1726,6 @@ class NotepadApp {
 
 			if (settings.fontSize) {
 				this.fontSize = settings.fontSize;
-				this.textEditor.style.fontSize = this.fontSize + 'px';
 			}
 
 			if (settings.fontStyle) {
@@ -1648,10 +1734,20 @@ class NotepadApp {
 				this.textEditor.style.fontWeight = this.fontStyle.includes('bold') ? 'bold' : 'normal';
 			}
 
+			if (settings.zoomLevel) {
+				this.zoomLevel = settings.zoomLevel;
+			}
+
 			if (settings.wordWrap !== undefined) {
 				this.wordWrap = settings.wordWrap;
 				this.textEditor.classList.toggle('word-wrap', this.wordWrap);
-				this.statusBar.wordWrapStatus.textContent = this.wordWrap ? '自动换行' : '';
+			}
+			this.statusBar.wordWrapStatus.textContent = this.wordWrap ? '自动换行' : '不自动换行';
+			this.applyZoom();
+
+			if (settings.statusBarVisible !== undefined) {
+				this.statusBarVisible = settings.statusBarVisible;
+				document.getElementById('status-bar').style.display = this.statusBarVisible ? 'flex' : 'none';
 			}
 		} catch (e) {
 			console.error('加载设置失败:', e);
@@ -1667,6 +1763,7 @@ class NotepadApp {
 				fontStyle: this.fontStyle,
 				wordWrap: this.wordWrap,
 				zoomLevel: this.zoomLevel,
+				statusBarVisible: this.statusBarVisible,
 			};
 
 			localStorage.setItem('notepadSettings', JSON.stringify(settings));

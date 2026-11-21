@@ -32,6 +32,7 @@ body {
 	width: 100%;
 	height: 100vh;
 	background-color: var(--notepad-glass-bg);
+	-webkit-backdrop-filter: var(--notepad-glass-blur);
 	backdrop-filter: var(--notepad-glass-blur);
 	display: flex;
 	flex-direction: column;
@@ -69,7 +70,8 @@ body {
 }
 
 .file-name {
-	color: #605e5c;
+	color: var(--notepad-text);
+	opacity: 0.8;
 	font-size: 12px;
 }
 
@@ -217,7 +219,7 @@ body {
 
 .text-editor::-webkit-scrollbar-thumb {
 	background-color: var(--notepad-scroll-thumb);
-	border-radius: 2px;
+	border-radius: 6px;
 	cursor: default;
 }
 
@@ -261,6 +263,7 @@ body {
 	z-index: 2000;
 	display: none;
 	min-width: 400px;
+	-webkit-backdrop-filter: var(--notepad-glass-blur);
 	backdrop-filter: var(--notepad-glass-blur);
 }
 
@@ -278,6 +281,7 @@ body {
 	font-weight: 500;
 	font-size: 14px;
 	color: var(--notepad-text);
+	-webkit-backdrop-filter: var(--notepad-glass-blur);
 	backdrop-filter: var(--notepad-glass-blur);
 }
 
@@ -317,6 +321,7 @@ body {
 
 .dialog-input {
 	width: 100%;
+	box-sizing: border-box;
 	padding: 6px 8px;
 	border: 1px solid var(--notepad-border);
 	border-radius: 2px;
@@ -385,17 +390,6 @@ body {
 	border-color: #106ebe;
 }
 
-.context-menu {
-	background-color: var(--notepad-bg);
-	border: 1px solid var(--notepad-border);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-.context-menu .context-menu-item {
-	color: var(--notepad-text);
-}
-.context-menu .context-menu-item:hover {
-	background-color: var(--notepad-hover-bg);
-}
 .shortcut {
 	color: var(--notepad-text);
 }
@@ -413,6 +407,7 @@ body {
 
 .font-select {
 	width: 100%;
+	box-sizing: border-box;
 	padding: 6px 8px;
 	border: 1px solid var(--notepad-border);
 	border-radius: 2px;
@@ -493,24 +488,6 @@ body {
 	}
 }
 
-/* 滚动条样式 */
-.text-editor::-webkit-scrollbar {
-	width: 12px;
-	height: 12px;
-}
-.text-editor::-webkit-scrollbar-track {
-	background-color: var(--notepad-scroll-bg);
-}
-
-.text-editor::-webkit-scrollbar-thumb {
-	background-color: var(--notepad-scroll-thumb);
-	border-radius: 6px;
-}
-
-.text-editor::-webkit-scrollbar-thumb:hover {
-	background-color: var(--notepad-scroll-thumb-hover);
-}
-
 /* 选择文本样式 */
 ::selection {
 	background-color: var(--notepad-select-bg);
@@ -520,6 +497,17 @@ body {
 /* 焦点样式 */
 .text-editor:focus {
 	outline: none;
+}
+
+.menu-item:focus-visible,
+.menu-option:focus-visible {
+	outline: 1px solid var(--notepad-focus-border);
+	outline-offset: -1px;
+}
+
+.dialog,
+.text-editor {
+	user-select: text;
 }
 
 /* 拖拽区域样式 */
@@ -535,31 +523,29 @@ body {
 	font-size: 12px;
 }
 
+/* 打印区域（平时隐藏，打印时承载完整文本） */
+.print-area {
+	display: none;
+}
+
 /* 打印样式 */
 @media print {
-	.title-bar,
-	.menu-bar,
-	.status-bar {
-		display: none !important;
+	@page {
+		margin: 20mm;
 	}
 
-	.notepad-container {
-		height: auto;
-		box-shadow: none;
-		background-color: var(--notepad-bg);
-	}
-
-	.text-editor {
-		border: none;
-		padding: 0;
-		overflow: visible;
-		white-space: pre-wrap;
-		word-wrap: break-word;
-		color: var(--notepad-text);
-	}
-
+	body.printing .notepad-container,
 	.dialog,
 	.overlay {
 		display: none !important;
+	}
+
+	body.printing .print-area {
+		display: block;
+		white-space: pre-wrap;
+		word-wrap: break-word;
+		overflow-wrap: break-word;
+		font: 12pt/1.5 'Consolas', 'Courier New', monospace;
+		color: #000;
 	}
 }
