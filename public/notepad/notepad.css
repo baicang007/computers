@@ -4,7 +4,6 @@
 	--notepad-text: #cccccc;
 	--notepad-border: #3c3c3c;
 	--notepad-hover-bg: #3c3c3c;
-	--notepad-active-bg: #505050;
 	--notepad-glass-bg: rgba(45, 45, 48, 0.8);
 	--notepad-glass-blur: blur(3px);
 	--notepad-select-bg: #0078d4;
@@ -13,8 +12,8 @@
 	--notepad-scroll-thumb: #454545;
 	--notepad-scroll-thumb-hover: #5a5a5a;
 	--notepad-focus-border: #0078d4;
-	--notepad-primary: #0078d4;
-	--notepad-primary-text: #ffffff;
+	--notepad-cursor-bg: #9cdcfe;
+	--notepad-error: #f48771;
 }
 
 body {
@@ -38,9 +37,6 @@ body {
 	flex-direction: column;
 	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }
-.normal-color-cursor {
-	caret-color: var(--notepad-select-bg);
-}
 
 /* 标题栏 */
 .title-bar {
@@ -50,23 +46,19 @@ body {
 	height: 32px;
 	background-color: var(--notepad-border);
 	border-bottom: 1px solid var(--notepad-border);
-	padding: 0 8px;
+	padding: 0 12px;
 }
 
 .title-bar-left {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-}
-
-.app-icon {
-	font-size: 16px;
-	color: var(--notepad-text);
+	gap: 12px;
 }
 
 .app-title {
 	font-weight: 500;
 	color: var(--notepad-text);
+	font-size: 13px;
 }
 
 .file-name {
@@ -75,112 +67,12 @@ body {
 	font-size: 12px;
 }
 
-.title-bar-right {
-	display: flex;
-	gap: 1px;
-}
-
-.title-bar-button {
-	width: 46px;
-	height: 30px;
-	border: none;
-	background-color: transparent;
-	color: var(--notepad-text);
-	font-size: 16px;
-	cursor: pointer;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	transition: background-color 0.1s;
-}
-
-.title-bar-button:hover {
-	background-color: var(--notepad-hover-bg);
-}
-
-.title-bar-button.close:hover {
-	background-color: #e81123;
-	color: white;
-}
-
-/* 菜单栏 */
-.menu-bar {
-	display: flex;
-	background-color: var(--notepad-border);
-	border-bottom: 1px solid var(--notepad-border);
-	height: 30px;
-	align-items: center;
-}
-
-.menu-item {
-	position: relative;
-	padding: 0 12px;
-	height: 100%;
-	display: flex;
-	align-items: center;
-	cursor: pointer;
-	transition: background-color 0.1s;
-}
-
-.menu-item:hover {
-	background-color: var(--notepad-hover-bg);
-}
-
-.menu-item span {
-	font-size: 13px;
-	color: var(--notepad-text);
-}
-
-/* 下拉菜单 */
-.dropdown-menu {
-	position: absolute;
-	top: 100%;
-	left: 0;
-	background-color: var(--notepad-bg);
-	border: 1px solid var(--notepad-border);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-	min-width: 200px;
-	z-index: 1000;
-	display: none;
-	padding: 4px 0;
-}
-
-.menu-item.active .dropdown-menu {
-	display: block;
-}
-
-.menu-option {
-	padding: 6px 20px;
-	font-size: 13px;
-	color: var(--notepad-text);
-	cursor: pointer;
-	transition: background-color 0.1s;
-}
-
-.menu-option:hover {
-	background-color: var(--notepad-hover-bg);
-}
-
-.menu-option.disabled {
-	color: #a19f9d;
-	cursor: default;
-}
-
-.menu-option.disabled:hover {
-	background-color: transparent;
-}
-
-.menu-separator {
-	height: 1px;
-	background-color: var(--notepad-border);
-	margin: 4px 0;
-}
-
 /* 编辑器容器 */
 .editor-container {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
+	min-height: 0;
 }
 
 .text-editor {
@@ -188,30 +80,36 @@ body {
 	border: none;
 	padding: 8px;
 	font-family: 'Consolas', 'Courier New', monospace;
-	font-size: 13px;
+	font-size: 16px;
 	line-height: 1.4;
 	resize: none;
 	outline: none;
 	background-color: var(--notepad-bg);
 	color: var(--notepad-text);
-	overflow-y: auto;
+	overflow: auto;
 	white-space: pre;
 	word-wrap: normal;
 	overflow-wrap: normal;
+	user-select: text;
 }
 
-.text-editor.word-wrap {
-	white-space: pre-wrap;
-	word-wrap: break-word;
-	overflow-wrap: break-word;
+.text-editor:focus {
+	outline: none;
 }
 
-/* 滚动条样式 */
+/* 普通/可视模式：用选区模拟 Vim 块光标 */
+.text-editor.vim-block-cursor::selection {
+	background-color: var(--notepad-cursor-bg);
+	color: var(--notepad-bg);
+}
+
+/* 滚动条 */
 .text-editor::-webkit-scrollbar {
 	width: 12px;
 	height: 12px;
 	cursor: default;
 }
+
 .text-editor::-webkit-scrollbar-track {
 	background-color: var(--notepad-scroll-bg);
 	cursor: default;
@@ -228,6 +126,40 @@ body {
 	cursor: default;
 }
 
+/* 命令行：/ ? : 激活时占据状态栏上方一行 */
+.vim-command-line {
+	display: none;
+	height: 24px;
+	background-color: var(--notepad-bg);
+	border-top: 1px solid var(--notepad-border);
+	align-items: center;
+	padding: 0 8px;
+	font-family: 'Consolas', 'Courier New', monospace;
+	font-size: 13px;
+	color: var(--notepad-text);
+}
+
+.vim-command-line.active {
+	display: flex;
+}
+
+.cmd-prefix {
+	margin-right: 2px;
+	color: var(--notepad-focus-border);
+	font-weight: 600;
+}
+
+.cmd-input {
+	flex: 1;
+	border: none;
+	outline: none;
+	background: transparent;
+	color: var(--notepad-text);
+	font: inherit;
+	caret-color: var(--notepad-cursor-bg);
+	user-select: text;
+}
+
 /* 状态栏 */
 .status-bar {
 	display: flex;
@@ -241,311 +173,28 @@ body {
 	color: var(--notepad-text);
 }
 
-.status-left {
-	display: flex;
-	gap: 16px;
+.status-bar.hidden {
+	display: none;
 }
 
+.status-left,
 .status-right {
 	display: flex;
 	gap: 16px;
 }
 
-/* 对话框 */
-.dialog {
-	position: fixed;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	background-color: var(--notepad-glass-bg);
-	border: 1px solid var(--notepad-border);
-	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-	z-index: 2000;
-	display: none;
-	min-width: 400px;
-	-webkit-backdrop-filter: var(--notepad-glass-blur);
-	backdrop-filter: var(--notepad-glass-blur);
+.status-message.error {
+	color: var(--notepad-error);
 }
 
-.dialog.active {
-	display: block;
-}
-
-.dialog-header {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: 12px 16px;
-	background-color: var(--notepad-border);
-	border-bottom: 1px solid var(--notepad-border);
-	font-weight: 500;
-	font-size: 14px;
-	color: var(--notepad-text);
-	-webkit-backdrop-filter: var(--notepad-glass-blur);
-	backdrop-filter: var(--notepad-glass-blur);
-}
-
-.dialog-close {
-	width: 24px;
-	height: 24px;
-	border: none;
-	background-color: transparent;
-	color: var(--notepad-text);
-	font-size: 16px;
-	cursor: pointer;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 2px;
-	transition: background-color 0.1s;
-}
-
-.dialog-close:hover {
-	background-color: var(--notepad-hover-bg);
-}
-
-.dialog-content {
-	padding: 16px;
-}
-
-.form-group {
-	margin-bottom: 12px;
-}
-
-.form-group label {
-	display: block;
-	margin-bottom: 4px;
-	font-size: 13px;
-	color: var(--notepad-text);
-}
-
-.dialog-input {
-	width: 100%;
-	box-sizing: border-box;
-	padding: 6px 8px;
-	border: 1px solid var(--notepad-border);
-	border-radius: 2px;
-	font-size: 13px;
-	color: var(--notepad-text);
-	background-color: var(--notepad-bg);
-	transition: border-color 0.1s;
-}
-
-.dialog-input:focus {
-	outline: none;
-	border-color: var(--notepad-focus-border);
-}
-
-.checkbox-group {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-}
-
-.checkbox-group input[type='checkbox'] {
-	margin: 0;
-}
-
-.checkbox-group label {
-	margin: 0;
-	cursor: pointer;
-	color: var(--notepad-text);
-	font-size: 13px;
-}
-
-.dialog-footer {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-	padding: 12px 16px;
-	background-color: var(--notepad-border);
-	border-top: 1px solid var(--notepad-border);
-}
-
-.dialog-button {
-	padding: 6px 12px;
-	border: 1px solid var(--notepad-border);
-	border-radius: 2px;
-	background-color: var(--notepad-bg);
-	color: var(--notepad-text);
-	font-size: 13px;
-	cursor: pointer;
-	transition:
-		background-color 0.1s,
-		border-color 0.1s;
-}
-
-.dialog-button:hover {
-	background-color: var(--notepad-hover-bg);
-}
-
-.dialog-button.primary {
-	background-color: var(--notepad-primary);
-	border-color: var(--notepad-primary);
-	color: var(--notepad-primary-text);
-}
-
-.dialog-button.primary:hover {
-	background-color: #106ebe;
-	border-color: #106ebe;
-}
-
-.shortcut {
-	color: var(--notepad-text);
-}
-
-/* 字体对话框 */
-.font-selection {
-	display: flex;
-	gap: 16px;
-	margin-bottom: 16px;
-}
-
-.font-group {
-	flex: 1;
-}
-
-.font-select {
-	width: 100%;
-	box-sizing: border-box;
-	padding: 6px 8px;
-	border: 1px solid var(--notepad-border);
-	border-radius: 2px;
-	font-size: 13px;
-	color: var(--notepad-text);
-	background-color: var(--notepad-bg);
-}
-
-.font-preview {
-	margin-top: 16px;
-}
-
-.font-preview label {
-	display: block;
-	margin-bottom: 8px;
-	font-size: 13px;
-	color: var(--notepad-text);
-}
-
-#font-preview-text {
-	padding: 16px;
-	border: 1px solid var(--notepad-border);
-	border-radius: 2px;
-	background-color: var(--notepad-bg);
-	font-size: 16px;
-	color: var(--notepad-text);
-	text-align: center;
-}
-
-/* 关于对话框 */
-.about-content {
-	text-align: center;
-	padding: 16px;
-}
-
-.about-icon {
-	font-size: 48px;
-	margin-bottom: 16px;
-}
-
-.about-content h3 {
-	margin-bottom: 8px;
-	color: var(--notepad-text);
-}
-
-.about-content p {
-	margin-bottom: 4px;
-	color: var(--notepad-text);
-	font-size: 13px;
-}
-
-/* 遮罩层 */
-.overlay {
-	position: fixed;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
-	background-color: rgba(0, 0, 0, 0.1);
-	z-index: 1500;
-	display: none;
-}
-
-.overlay.active {
-	display: block;
-}
-
-/* 响应式调整 */
-@media (max-width: 768px) {
-	.dialog {
-		min-width: 320px;
-		width: 90%;
-	}
-
-	.font-selection {
-		flex-direction: column;
-		gap: 12px;
-	}
-}
-
-/* 选择文本样式 */
-::selection {
-	background-color: var(--notepad-select-bg);
-	color: var(--notepad-select-text);
-}
-
-/* 焦点样式 */
-.text-editor:focus {
-	outline: none;
-}
-
-.menu-item:focus-visible,
-.menu-option:focus-visible {
-	outline: 1px solid var(--notepad-focus-border);
-	outline-offset: -1px;
-}
-
-.dialog,
-.text-editor {
-	user-select: text;
-}
-
-/* 拖拽区域样式 */
+/* 拖拽高亮 */
 .drag-over {
-	border: 2px dashed var(--notepad-primary);
+	border: 2px dashed var(--notepad-focus-border);
 	background-color: rgba(0, 120, 212, 0.1);
 }
 
-/* 快捷键提示 */
-.menu-option .shortcut {
-	float: right;
-	color: var(--notepad-text);
-	font-size: 12px;
-}
-
-/* 打印区域（平时隐藏，打印时承载完整文本） */
-.print-area {
-	display: none;
-}
-
-/* 打印样式 */
-@media print {
-	@page {
-		margin: 20mm;
-	}
-
-	body.printing .notepad-container,
-	.dialog,
-	.overlay {
-		display: none !important;
-	}
-
-	body.printing .print-area {
-		display: block;
-		white-space: pre-wrap;
-		word-wrap: break-word;
-		overflow-wrap: break-word;
-		font: 12pt/1.5 'Consolas', 'Courier New', monospace;
-		color: #000;
-	}
+/* 全选文本颜色 */
+::selection {
+	background-color: var(--notepad-select-bg);
+	color: var(--notepad-select-text);
 }
