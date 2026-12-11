@@ -14,38 +14,20 @@
         <div class="title-bar">
             <div class="title-bar-left">
                 <span class="app-title">Vim 记事本</span>
-                <span class="file-name">无标题</span>
             </div>
         </div>
 
-        <!-- 文本编辑区域 -->
+        <!-- 文本编辑区域：VimMod 只需要这个 textarea -->
         <div class="editor-container">
             <textarea id="text-editor" class="text-editor" spellcheck="false" wrap="off" aria-label="文本编辑区"></textarea>
         </div>
-
-        <!-- 命令行：/ ? : 三种前缀，模式激活时显示 -->
-        <div class="vim-command-line" id="vim-command-line">
-            <span class="cmd-prefix" id="cmd-prefix">:</span>
-            <input type="text" id="cmd-input" class="cmd-input" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="命令行">
-        </div>
-
-        <!-- 状态栏 -->
-        <div class="status-bar" id="status-bar">
-            <div class="status-left">
-                <span id="line-column">第 1 行，第 1 列</span>
-                <span id="char-count">0 个字符</span>
-            </div>
-            <div class="status-right">
-                <span id="show-cmd-status"></span>
-                <span id="vim-mode-status">普通模式</span>
-            </div>
-        </div>
     </div>
 
-    <!-- 隐藏的文件输入：仅用于 :e 选择本地文件 -->
-    <input type="file" id="file-input" accept=".txt,.text" style="display: none;">
-
-    <script src="./notepad.js"></script>
+    <script src="./vimMod.js"></script>
+    <script>
+        // 命令行、状态栏、文件输入均由 VimMod 生成并插入 textarea 后方
+        window.vimNotepad = new VimMod(document.getElementById("text-editor"));
+    </script>
 </body>
 
 </html>

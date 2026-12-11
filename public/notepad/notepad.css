@@ -61,12 +61,6 @@ body {
 	font-size: 13px;
 }
 
-.file-name {
-	color: var(--notepad-text);
-	opacity: 0.8;
-	font-size: 12px;
-}
-
 /* 编辑器容器 */
 .editor-container {
 	flex: 1;
@@ -97,12 +91,6 @@ body {
 	outline: none;
 }
 
-/* 普通/可视模式：用选区模拟 Vim 块光标 */
-.text-editor.vim-block-cursor::selection {
-	background-color: var(--notepad-cursor-bg);
-	color: var(--notepad-bg);
-}
-
 /* 滚动条 */
 .text-editor::-webkit-scrollbar {
 	width: 12px;
@@ -126,72 +114,8 @@ body {
 	cursor: default;
 }
 
-/* 命令行：/ ? : 激活时占据状态栏上方一行 */
-.vim-command-line {
-	display: none;
-	height: 24px;
-	background-color: var(--notepad-bg);
-	border-top: 1px solid var(--notepad-border);
-	align-items: center;
-	padding: 0 8px;
-	font-family: 'Consolas', 'Courier New', monospace;
-	font-size: 13px;
-	color: var(--notepad-text);
-}
-
-.vim-command-line.active {
-	display: flex;
-}
-
-.cmd-prefix {
-	margin-right: 2px;
-	color: var(--notepad-focus-border);
-	font-weight: 600;
-}
-
-.cmd-input {
-	flex: 1;
-	border: none;
-	outline: none;
-	background: transparent;
-	color: var(--notepad-text);
-	font: inherit;
-	caret-color: var(--notepad-cursor-bg);
-	user-select: text;
-}
-
-/* 状态栏 */
-.status-bar {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	height: 24px;
-	background-color: var(--notepad-border);
-	border-top: 1px solid var(--notepad-border);
-	padding: 0 8px;
-	font-size: 12px;
-	color: var(--notepad-text);
-}
-
-.status-bar.hidden {
-	display: none;
-}
-
-.status-left,
-.status-right {
-	display: flex;
-	gap: 16px;
-}
-
-.status-message.error {
-	color: var(--notepad-error);
-}
-
-/* 拖拽高亮 */
-.drag-over {
-	border: 2px dashed var(--notepad-focus-border);
-	background-color: rgba(0, 120, 212, 0.1);
-}
+/* 命令行、状态栏、拖拽高亮与块光标样式由 vimMod.js 按需注入 */
+/* 可用 --vimmod-* CSS 变量覆盖模块默认配色 */
 
 /* 全选文本颜色 */
 ::selection {
