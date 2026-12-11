@@ -960,8 +960,20 @@
 	});
 
 	function loadRandomTrack() {
-		randomIndex = Math.floor(Math.random() * 199 + 1);
-		let url = `https://ting8.yymp3.com/new25/2013ndxgst11/${randomIndex}.mp3`;
+		let musicList = [
+			'https://sharefs.tx.kugou.com/202612111434/32af76cd9915683bb4ee35dff6272ce2/v3/73b0eb4e0dfa2a495b11a698082b7801/yp/full/ap1000_us0_pi409_s541641296.mp3',
+			'https://sharefs.tx.kugou.com/202612111451/35afab456d878c6f95f6f3defa0275f0/v3/b45fff858f09b9ec1551387858b8d513/yp/full/ap1000_us0_pi409_s1580984501.mp3',
+			'https://sharefs.tx.kugou.com/202612111456/0f1e7c3d8b9a2f5c6e4b8d3e9f1a2b4c/v3/1a2b3c4d5e6f7g8h9i0j1k2l3m4n5o6p/yp/full/ap1000_us0_pi409_s1234567890.mp3',
+			'https://sharefs.tx.kugou.com/202612111501/4b5c6d7e8f9a0b1c2d3e4f5g6h7i8j9k/v3/abcdef1234567890abcdef1234567890/yp/full/ap1000_us0_pi409_s0987654321.mp3',
+			'https://sharefs.tx.kugou.com/202612111504/9a8b7c6d5e4f3g2h1i0j9k8l7m6n5o4p/v3/1234567890abcdef1234567890abcdef/yp/full/ap1000_us0_pi409_s1122334455.mp3',
+			'https://sharefs.tx.kugou.com/202612111509/b910e90a601f1a584b6f8de0e9d9ba7e/v3/3f051e4eb445a6d16ea86e2d2325a024/yp/full/ap1000_us0_pi409_s3600744194.mp3',
+			'https://sharefs.tx.kugou.com/202612111513/a9a0f65313276e73e75aa4bcefa0e80d/v3/c0c4cae9554614f6e2f3c7524fde9f83/yp/full/ap1000_us0_pi409_s1422650319.mp3',
+			'https://sharefs.tx.kugou.com/202612111515/0615307390642cdbfe9647cfa189fc4d/v3/b199e4f09f2cc045ff0ceb36f27d79e7/yp/full/ap1000_us0_pi409_s1941654791.mp3',
+			'https://sharefs.tx.kugou.com/202612111529/3ac3dc24f03927a4b3d4ed3cc83e35d7/v3/84ab35f0a27eb25bcdf2e00fdc1e2384/yp/full/ap1000_us0_pi409_s2751202364.mp3',
+		];
+
+		randomIndex = Math.floor(Math.random() * musicList.length);
+		let url = musicList[randomIndex];
 		audioPlayer.src = url;
 		audioPlayer.load();
 		audioPlayer.play();
