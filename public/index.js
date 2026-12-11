@@ -28,6 +28,7 @@
 	const logoutBtn = document.getElementById('logoutBtn');
 	const startPlayerBtn = document.getElementById('startPlayerBtn');
 	const startNotepadBtn = document.getElementById('startNotepadBtn');
+	const startSanYouSanBtn = document.getElementById('startSanYouSanBtn');
 
 	// 桌面快捷方式创建相关元素
 	const createShortcutModal = document.getElementById('createShortcutModal');
@@ -419,6 +420,15 @@
 			e.stopPropagation();
 			closeMenu();
 			window.open('./notepad/index.html', '_blank');
+		});
+	}
+
+	if (startSanYouSanBtn) {
+		startSanYouSanBtn.addEventListener('click', (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			closeMenu();
+			window.open('./SanYouSan/index.html', '_blank');
 		});
 	}
 
