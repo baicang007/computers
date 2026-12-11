@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>孤星游戏之三又三 · 网页版</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <span class="grid-noise"></span>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <path d="M10 10 L38 10 L38 38 L10 38 Z M10 10 L24 24 L38 10 M24 24 L24 38" />
+            <circle cx="10" cy="10" r="4" />
+            <circle cx="38" cy="10" r="4" />
+            <circle cx="24" cy="24" r="4" />
+            <circle cx="10" cy="38" r="4" />
+            <circle cx="38" cy="38" r="4" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>孤星游戏之三又三</h1>
+          <p>三子连线 · 以少胜多 · 24 点博弈</p>
+        </div>
+      </div>
+      <div class="top-tag">HTML · CSS · JS</div>
+    </header>
+
+    <main class="layout">
+      <section class="board-card panel" aria-label="棋盘区域">
+        <div class="board-head">
+          <div class="turn-chip" id="turnChip">
+            <span class="turn-dot" id="turnDot"></span>
+            <span id="turnText">黑方 · 摆棋</span>
+          </div>
+          <div class="stage-chip" id="stageChip">阶段 1 / 2</div>
+        </div>
+
+        <div class="board-wrap">
+          <svg id="board" viewBox="0 0 500 500" preserveAspectRatio="xMidYMid meet" role="img"
+            aria-label="三又三棋盘，共 24 个落点">
+            <defs>
+              <radialGradient id="blackPiece" cx="35%" cy="30%" r="75%">
+                <stop offset="0%" stop-color="#6d7484" />
+                <stop offset="45%" stop-color="#2f3543" />
+                <stop offset="100%" stop-color="#0d1018" />
+              </radialGradient>
+              <radialGradient id="redPiece" cx="35%" cy="30%" r="75%">
+                <stop offset="0%" stop-color="#ffb1a8" />
+                <stop offset="45%" stop-color="#ef5d57" />
+                <stop offset="100%" stop-color="#8f1d24" />
+              </radialGradient>
+              <radialGradient id="selectedBlack" cx="35%" cy="30%" r="75%">
+                <stop offset="0%" stop-color="#d9e2ff" />
+                <stop offset="50%" stop-color="#8796c8" />
+                <stop offset="100%" stop-color="#39456d" />
+              </radialGradient>
+              <radialGradient id="selectedRed" cx="35%" cy="30%" r="75%">
+                <stop offset="0%" stop-color="#ffe0d6" />
+                <stop offset="50%" stop-color="#ff8f83" />
+                <stop offset="100%" stop-color="#a8373d" />
+              </radialGradient>
+              <filter id="boardShadow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#020617" flood-opacity="0.55" />
+              </filter>
+              <filter id="pieceShadow" x="-50%" y="-50%" width="200%" height="200%">
+                <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000814" flood-opacity="0.65" />
+              </filter>
+              <filter id="selectedGlow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <g filter="url(#boardShadow)">
+              <rect class="board-bg" x="14" y="14" width="472" height="472" rx="34" />
+            </g>
+            <g id="boardLines"></g>
+            <g id="nodes"></g>
+            <g id="pieces"></g>
+          </svg>
+        </div>
+
+        <div class="board-foot">
+          <div class="score-pill black">
+            <span class="mini-piece black-piece"></span>
+            <span>黑子</span>
+            <strong id="blackCount">0</strong>
+          </div>
+          <div class="hint" id="hintText">选择模式后点击「开始」</div>
+          <div class="score-pill red">
+            <span class="mini-piece red-piece"></span>
+            <span>红子</span>
+            <strong id="redCount">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="panel control-panel">
+          <div class="panel-title">
+            <span class="title-bar"></span>
+            <h2>对战设置</h2>
+          </div>
+
+          <label class="field">
+            <span>对战模式</span>
+            <div class="select-wrap">
+              <select id="mode">
+                <option value="pvp">双人对战</option>
+                <option value="ai" selected>人机对战</option>
+              </select>
+            </div>
+          </label>
+
+          <label class="field" id="sideField">
+            <span>玩家执子</span>
+            <div class="select-wrap">
+              <select id="side">
+                <option value="black">玩家执黑</option>
+                <option value="red" selected>玩家执红</option>
+              </select>
+            </div>
+          </label>
+
+          <label class="field" id="levelField">
+            <span>AI 难度</span>
+            <div class="select-wrap">
+              <select id="level">
+                <option value="easy">简单</option>
+                <option value="normal" selected>普通</option>
+                <option value="hard">困难</option>
+              </select>
+            </div>
+          </label>
+
+          <div class="actions">
+            <button type="button" class="glass-btn primary" id="startBtn">开 始</button>
+            <button type="button" class="glass-btn danger" id="endBtn" disabled>结 束</button>
+          </div>
+        </section>
+
+        <section class="panel status-panel">
+          <div class="panel-title">
+            <span class="title-bar"></span>
+            <h2>对局状态</h2>
+          </div>
+          <div class="status-main" id="statusLine">未开始</div>
+          <div class="status-sub" id="statusDetail">黑子数：0颗 ：红子数：0颗</div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="progressBar"></div>
+          </div>
+          <div class="progress-label"><span>摆棋进度</span><span id="progressText">0 / 24</span></div>
+        </section>
+
+        <section class="panel rules-panel">
+          <div class="panel-title">
+            <span class="title-bar"></span>
+            <h2>规则速览</h2>
+          </div>
+          <ol>
+            <li>双方轮流在 24 个交点放置棋子，每人 12 枚。</li>
+            <li>三枚同色棋子连成一线即可吃掉对方一枚棋子。</li>
+            <li>棋子放完后，沿连线逐步移动到相邻空点。</li>
+            <li>对方不足 3 枚或无棋可走时，本方获胜。</li>
+          </ol>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="foot"> 作者：陈赞军 · 规则与 AI 评估逻辑保持一致</footer>
+  </div>
+
+  <div class="modal-backdrop" id="resultModal" hidden>
+    <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal-glow"></div>
+      <div class="modal-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48">
+          <path d="M12 26 L20 34 L37 15" />
+        </svg>
+      </div>
+      <h2 id="resultTitle">对局结束</h2>
+      <p id="resultDetail">黑方胜出！</p>
+      <div class="modal-actions">
+        <button type="button" class="glass-btn primary" id="againBtn">再来一局</button>
+        <button type="button" class="glass-btn" id="closeBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+
+</html>
